@@ -1,0 +1,11 @@
+# Never commit your real balances — they'd be public on a deployed site.
+config/balances.yaml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local browser-provider profile
+.award-search/

@@ -1,0 +1,26 @@
+# Render Blueprint — deploys the award-search web UI as a live website.
+# In Render: New + > Blueprint, point it at this repo, and it reads this file.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: award-search
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m awardsearch.web
+    envVars:
+      # Don't embed the owner's real balances in the public page (visitors enter
+      # their own; those stay in their browser). Remove/set to 1 to pre-fill.
+      - key: AWARDSEARCH_PREFILL_BALANCES
+        value: "0"
+      # Optional: to let the LIVE data sources work with YOUR keys for everyone
+      # who visits, set these in the Render dashboard (Environment tab) as
+      # SECRET values — do NOT commit them here. Leaving them unset means each
+      # visitor supplies their own key in the form (recommended for a public URL,
+      # so strangers can't spend your seats.aero / Amadeus quota).
+      # - key: SEATS_AERO_API_KEY
+      #   sync: false
+      # - key: AMADEUS_CLIENT_ID
+      #   sync: false
+      # - key: AMADEUS_CLIENT_SECRET
+      #   sync: false

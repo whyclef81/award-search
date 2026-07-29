@@ -1,0 +1,35 @@
+# Your points & miles balances.
+#
+# Copy this file to `balances.yaml` (same folder) and edit the numbers.
+# Delete any program you don't hold, or leave it at 0. Only the program codes
+# listed below are recognized. Amounts are whole numbers of points/miles.
+#
+# Run `python -m awardsearch.cli --help` to see all options.
+
+balances:
+  # --- Transferable bank points ---
+  AMEX_MR: 0        # Amex Membership Rewards
+  CHASE_UR: 0       # Chase Ultimate Rewards
+  CAP1: 0           # Capital One Miles
+  BILT: 0           # Bilt Rewards
+  CITI_TYP: 0       # Citi ThankYou Points
+
+  # --- US airline programs ---
+  UA: 0             # United MileagePlus
+  AA: 0             # American AAdvantage
+  DL: 0             # Delta SkyMiles
+  AS: 0             # Alaska Mileage Plan
+  WN: 0             # Southwest Rapid Rewards
+
+  # --- International airline programs ---
+  AC_AEROPLAN: 0    # Air Canada Aeroplan
+  BA_AVIOS: 0       # British Airways / Avios
+  AF_FB: 0          # Air France-KLM Flying Blue
+  VS: 0             # Virgin Atlantic Flying Club
+  ANA_AMC: 0        # ANA Mileage Club
+  SQ_KF: 0          # Singapore KrisFlyer
+
+  # --- Hotel points (some transfer to airlines) ---
+  MARRIOTT: 0       # Marriott Bonvoy
+  HILTON: 0         # Hilton Honors
+  HYATT: 0          # World of Hyatt (note: no useful airline transfers)

@@ -1,0 +1,6 @@
+# Core (required)
+PyYAML>=6.0
+
+# Live browser/scraping provider — OPTIONAL, only for `--provider browser`.
+# Uncomment the next line, then run: playwright install chromium
+# playwright>=1.40
