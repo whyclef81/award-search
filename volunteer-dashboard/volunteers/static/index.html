@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volunteer health · {{CHURCH}}</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e3e3e0;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-new: #257de0;      /* slot 1 */
+  --series-departing: #f47230;/* slot 2 */
+  --series-existing: #00b894; /* slot 3 */
+  --target: #191919;
+  --good: #0aac23; --good-ink: #006c10;
+  --warning: #fbb315; --warning-ink: #8a5a00;
+  --critical: #dc3c3d; --critical-ink: #b42324;
+  --accent: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-new: #338ced; --series-departing: #e76624; --series-existing: #00a888;
+    --target: #efefef; --good-ink: #4cd462; --warning-ink: #fbb315; --critical-ink: #ff8586;
+    --accent: #338ced;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --series-new: #338ced; --series-departing: #e76624; --series-existing: #00a888;
+  --target: #efefef; --good-ink: #4cd462; --warning-ink: #fbb315; --critical-ink: #ff8586;
+  --accent: #338ced;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  min-height: 100vh; background: var(--surface-0); color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 18px 28px;
+  background: var(--surface-1); border-bottom: 1px solid var(--border); }
+header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+header .sub { color: var(--text-secondary); font-size: 13px; }
+nav { display: flex; gap: 4px; margin-left: auto; }
+nav button, .seg button { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  padding: 6px 12px; border-radius: 6px; font: inherit; cursor: pointer; }
+nav button[aria-selected="true"], .seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 28px; }
+.filters label { color: var(--text-secondary); font-size: 13px; }
+.seg { display: inline-flex; gap: 2px; }
+select, input[type=date], input[type=search] { font: inherit; padding: 5px 8px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+main { padding: 0 28px 40px; max-width: 1440px; }
+.grid { display: grid; gap: 16px; }
+.kpis { grid-template-columns: 2fr repeat(5, 1fr); }
+@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } .kpis .hero { grid-column: span 3; } }
+@media (max-width: 640px) { .kpis { grid-template-columns: 1fr 1fr; } .kpis .hero { grid-column: span 2; } main, .filters, header { padding-left: 14px; padding-right: 14px; } }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.card h2 { font-size: 14px; font-weight: 600; margin: 0 0 2px; }
+.card .hint { color: var(--text-secondary); font-size: 12.5px; margin: 0 0 12px; }
+.kpi .label { color: var(--text-secondary); font-size: 12.5px; }
+.kpi .value { font-size: 28px; font-weight: 650; line-height: 1.15; margin-top: 4px; }
+.kpi .note { color: var(--text-secondary); font-size: 12px; margin-top: 4px; }
+.kpi .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.hero .value { font-size: 44px; }
+.meter { position: relative; height: 10px; background: var(--grid); border-radius: 5px; margin: 12px 0 6px; overflow: visible; }
+.meter .fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--accent); }
+.meter .tick { position: absolute; top: -5px; width: 2px; height: 20px; background: var(--target); }
+.meter-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 2px 8px 2px 6px; border-radius: 999px; border: 1px solid currentColor; }
+.status.good { color: var(--good-ink); } .status.warning { color: var(--warning-ink); } .status.critical { color: var(--critical-ink); }
+.status svg { width: 14px; height: 14px; }
+.row2 { grid-template-columns: 3fr 2fr; margin-top: 16px; }
+.row3 { grid-template-columns: 1fr 1fr; margin-top: 16px; align-items: start; }
+@media (max-width: 960px) { .row2, .row3 { grid-template-columns: 1fr; } }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; }
+.legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-primary); margin-bottom: 6px; flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.legend .dash::before { height: 0; border-top: 2px dashed var(--target); width: 14px; border-radius: 0; vertical-align: 3px; background: none; }
+.tooltip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; white-space: nowrap; z-index: 5; display: none; }
+.tooltip b { display: block; margin-bottom: 2px; }
+.tooltip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; font-style: normal; }
+.linkbtn { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; font-size: 12.5px; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+td.num, th.num { text-align: right; }
+.bar-cell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.bar-cell .b { height: 8px; border-radius: 0 4px 4px 0; background: var(--series-existing); }
+.goal dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; }
+.goal dt { color: var(--text-secondary); } .goal dd { margin: 0; font-weight: 600; text-align: right; }
+.goal .big { font-size: 22px; }
+.banner { background: var(--surface-1); border: 1px solid var(--border); border-left: 4px solid var(--warning); padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
+.plan { max-width: 880px; }
+.plan h1 { font-size: 24px; } .plan h2 { font-size: 18px; margin-top: 28px; border-top: 1px solid var(--border); padding-top: 18px; }
+.plan li { margin: 4px 0; } .plan td, .plan th { font-size: 13px; }
+.plan .print { float: right; }
+.people-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.people-tools .count { color: var(--text-secondary); margin-left: auto; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); margin: 1px 2px 1px 0; }
+.empty { padding: 60px 28px; text-align: center; color: var(--text-secondary); }
+a { color: var(--accent); }
+[hidden] { display: none !important; }
+@media print { header nav, .filters, .linkbtn, .print { display: none !important; } .viz-root { background: #fff; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <div>
+    <h1>{{CHURCH}}</h1>
+    <div class="sub" id="sub">Volunteer health from Church Community Builder</div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-tab="dash">Dashboard</button>
+    <button role="tab" aria-selected="false" data-tab="people">People</button>
+    <button role="tab" aria-selected="false" data-tab="plan">Onboarding plan</button>
+  </nav>
+</header>
+
+<div class="filters" id="filters">
+  <label>Period</label>
+  <div class="seg" id="period">
+    <button data-p="30" aria-pressed="true">30 days</button>
+    <button data-p="90" aria-pressed="false">90 days</button>
+    <button data-p="365" aria-pressed="false">12 months</button>
+  </div>
+  <label for="asof">As of</label>
+  <input type="date" id="asof">
+  <button class="linkbtn" id="theme" type="button">Toggle dark mode</button>
+</div>
+
+<main>
+<section id="tab-dash">
+  <div id="history-banner" class="banner" hidden></div>
+  <div class="grid kpis">
+    <div class="card kpi hero">
+      <div class="label">Volunteer engagement rate · active volunteers ÷ active attenders</div>
+      <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+        <div class="value" id="k-rate">–</div>
+        <span id="k-status"></span>
+      </div>
+      <div class="meter" aria-hidden="true"><div class="fill" id="k-fill"></div><div class="tick" id="k-tick"></div></div>
+      <div class="meter-labels"><span>0%</span><span id="k-target-label">Target 40%</span><span>60%</span></div>
+      <div class="note" id="k-rate-note"></div>
+    </div>
+    <div class="card kpi"><div class="label"><span class="swatch" style="background:var(--series-existing)"></span>Active volunteers</div><div class="value" id="k-active">–</div><div class="note" id="k-active-note"></div></div>
+    <div class="card kpi"><div class="label"><span class="swatch" style="background:var(--series-new)"></span>New</div><div class="value" id="k-new">–</div><div class="note" id="k-new-note"></div></div>
+    <div class="card kpi"><div class="label"><span class="swatch" style="background:var(--series-departing)"></span>Departing</div><div class="value" id="k-dep">–</div><div class="note" id="k-dep-note"></div></div>
+    <div class="card kpi"><div class="label">90-day retention</div><div class="value" id="k-ret">–</div><div class="note" id="k-ret-note"></div></div>
+    <div class="card kpi"><div class="label">Churn in period</div><div class="value" id="k-churn">–</div><div class="note" id="k-churn-note"></div></div>
+  </div>
+
+  <div class="grid row2">
+    <div class="card">
+      <h2>Engagement rate, last 12 months</h2>
+      <p class="hint">Share of active attenders serving on a team, at each month's end. <button class="linkbtn" data-table="rate">Show as table</button></p>
+      <div class="legend"><span style="--c:var(--series-new)">Engagement rate</span><span class="dash">40% target</span></div>
+      <div class="chart" id="chart-rate"></div>
+      <div class="table-wrap" id="table-rate" hidden></div>
+    </div>
+    <div class="card goal">
+      <h2>Path to the target</h2>
+      <p class="hint">Recruiting pace needed, after people who leave and new volunteers who drop out in their first 90 days.</p>
+      <div id="goal"></div>
+    </div>
+  </div>
+
+  <div class="grid row3">
+    <div class="card">
+      <h2>New and departing volunteers by month</h2>
+      <p class="hint">New volunteers above the line, departing volunteers below it. <button class="linkbtn" data-table="flow">Show as table</button></p>
+      <div class="legend"><span style="--c:var(--series-new)">New</span><span style="--c:var(--series-departing)">Departing</span></div>
+      <div class="chart" id="chart-flow"></div>
+      <div class="table-wrap" id="table-flow" hidden></div>
+    </div>
+    <div class="card">
+      <h2>Serving teams</h2>
+      <p class="hint">"Left team" counts people who moved to another team. "Stopped serving" counts only people who left every team.</p>
+      <div class="table-wrap" id="teams"></div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-people" hidden>
+  <div class="card">
+    <div class="people-tools">
+      <div class="seg" id="pstatus">
+        <button data-s="new" aria-pressed="true">New</button>
+        <button data-s="departing" aria-pressed="false">Departing</button>
+        <button data-s="existing" aria-pressed="false">Existing</button>
+      </div>
+      <input type="search" id="psearch" placeholder="Search name, email or team" aria-label="Search people">
+      <button class="linkbtn" id="pcsv">Download CSV</button>
+      <span class="count" id="pcount"></span>
+    </div>
+    <p class="hint" id="phint"></p>
+    <div class="table-wrap" id="ptable"></div>
+  </div>
+</section>
+
+<section id="tab-plan" hidden>
+  <div class="card plan"><button class="linkbtn print" onclick="window.print()">Print</button><div id="plan">Loading…</div></div>
+</section>
+</main>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { period: 30, asOf: "", data: null, pstatus: "new", planLoaded: false };
+const fmtPct = (v, d = 1) => v == null ? "–" : (v * 100).toFixed(d) + "%";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const monthName = (ym) => new Date(ym + "-15").toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+const ICONS = {
+  good: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="7"/><path d="M5 8.2l2 2 4-4.2"/></svg>',
+  warning: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 1.8l6.5 12H1.5z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg>',
+  critical: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="7"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg>',
+};
+
+// Tabs ----------------------------------------------------------------------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  for (const t of ["dash", "people", "plan"]) $("#tab-" + t).hidden = t !== b.dataset.tab;
+  $("#filters").hidden = b.dataset.tab === "plan";
+  if (b.dataset.tab === "plan" && !state.planLoaded) loadPlan();
+});
+document.querySelectorAll("#period button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#period button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  state.period = +b.dataset.p; load();
+});
+$("#asof").onchange = (e) => { state.asOf = e.target.value; load(); };
+$("#theme").onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+};
+document.querySelectorAll("[data-table]").forEach(b => b.onclick = () => {
+  const t = $("#table-" + b.dataset.table), c = $("#chart-" + b.dataset.table);
+  const showTable = t.hidden; t.hidden = !showTable; c.hidden = showTable;
+  b.textContent = showTable ? "Show as chart" : "Show as table";
+});
+document.querySelectorAll("#pstatus button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#pstatus button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  state.pstatus = b.dataset.s; renderPeople();
+});
+$("#psearch").oninput = renderPeople;
+$("#pcsv").onclick = () => {
+  const q = new URLSearchParams({ status: state.pstatus, period: state.period });
+  if (state.asOf) q.set("as_of", state.asOf);
+  location.href = "/api/people.csv?" + q;
+};
+
+async function loadPlan() {
+  const r = await fetch("/api/plan"); $("#plan").innerHTML = await r.text(); state.planLoaded = true;
+}
+
+async function load() {
+  const q = new URLSearchParams({ period: state.period });
+  if (state.asOf) q.set("as_of", state.asOf);
+  const r = await fetch("/api/summary?" + q);
+  const d = await r.json();
+  if (d.error) { $("main").innerHTML = '<div class="empty">Error: ' + esc(d.error) + '</div>'; return; }
+  if (d.empty) { $("#tab-dash").innerHTML = '<div class="empty">No snapshots yet. Run <code>python -m volunteers.sync</code> to pull from CCB.</div>'; return; }
+  state.data = d;
+  if (!$("#asof").value) { $("#asof").value = d.as_of; $("#asof").max = d.last_snapshot; $("#asof").min = d.first_snapshot; }
+  render(d); renderPeople();
+}
+
+function periodLabel(d) { return d.period_days === 365 ? "last 12 months" : `last ${d.period_days} days`; }
+
+function render(d) {
+  const c = d.counts, target = d.target;
+  $("#sub").textContent = `As of ${d.as_of} · history since ${d.first_snapshot} · from Church Community Builder`;
+  const banner = $("#history-banner");
+  banner.hidden = d.history_complete;
+  banner.textContent = d.history_complete ? "" :
+    `Snapshot history starts ${d.first_snapshot}, after the start of this period, so departures before then can't be seen. Departures and churn will be accurate once the sync has run for a full period.`;
+
+  // Hero KPI
+  $("#k-rate").textContent = fmtPct(d.engagement_rate);
+  const rate = d.engagement_rate;
+  let st = null;
+  if (rate != null) st = rate >= target ? ["good", "Healthy"] : rate >= 0.30 ? ["warning", "Building"] : ["critical", "Needs attention"];
+  $("#k-status").innerHTML = st ? `<span class="status ${st[0]}">${ICONS[st[0]]}${st[1]}</span>` : "";
+  const scale = 0.6;
+  $("#k-fill").style.width = Math.min(100, (rate || 0) / scale * 100) + "%";
+  $("#k-tick").style.left = `calc(${target / scale * 100}% - 1px)`;
+  $("#k-target-label").textContent = `Target ${fmtPct(target, 0)}`;
+  $("#k-rate-note").textContent = d.active_attenders
+    ? `${c.active.toLocaleString()} of ${d.active_attenders.toLocaleString()} active attenders are serving.`
+    : "Set active_attenders in config.yaml to see the rate.";
+
+  $("#k-active").textContent = c.active.toLocaleString();
+  $("#k-active-note").textContent = `${c.existing} existing · ${c.serving_2plus_teams} on 2+ teams`;
+  $("#k-new").textContent = c.new.toLocaleString();
+  $("#k-new-note").textContent = `First served in the ${periodLabel(d)}`;
+  $("#k-dep").textContent = c.departing.toLocaleString();
+  $("#k-dep-note").textContent = `Net ${c.net_change >= 0 ? "+" : "−"}${Math.abs(c.net_change)} in the ${periodLabel(d)}`;
+  $("#k-ret").textContent = fmtPct(d.retention_90d, 0);
+  $("#k-ret-note").textContent = d.retention_cohort_size
+    ? `${d.retention_cohort_size} started 90–180 days ago · target 85%` + (d.retention_history_ok ? "" : " · partial history")
+    : "No one started 90–180 days ago";
+  $("#k-churn").textContent = fmtPct(d.period_churn);
+  $("#k-churn-note").textContent = c.serving_3plus_teams ? `${c.serving_3plus_teams} people on 3+ teams (burnout risk)` : "Of volunteers serving at the start";
+
+  renderGoal(d);
+  renderRate(d);
+  renderFlow(d);
+  renderTeams(d);
+}
+
+function renderGoal(d) {
+  const g = d.goal;
+  if (!g.available) { $("#goal").innerHTML = `<p class="hint">${esc(g.reason)}. Set <code>active_attenders</code> in config.yaml.</p>`; return; }
+  if (!g.gap) { $("#goal").innerHTML = `<p><span class="status good">${ICONS.good}At or above target</span></p><dl><dt>Volunteers needed for ${fmtPct(d.target,0)}</dt><dd>${g.target_volunteers}</dd><dt>Serving now</dt><dd>${d.counts.active}</dd></dl><p class="hint" style="margin-top:12px">Keep recruiting about ${Math.ceil(g.avg_monthly_departing / (g.retention_assumed || 0.8))} new volunteers a month to hold steady.</p>`; return; }
+  const pace = g.months_to_target_at_current_pace;
+  $("#goal").innerHTML = `
+    <dl>
+      <dt>Volunteers needed for ${fmtPct(d.target, 0)}</dt><dd>${g.target_volunteers}</dd>
+      <dt>Gap</dt><dd class="big">${g.gap} people</dd>
+      <dt>Recent pace (last 90 days, a month)</dt><dd>+${g.avg_monthly_new} new · −${g.avg_monthly_departing} departing</dd>
+      <dt>At the recent pace, 40% is reached in</dt><dd>${pace == null ? "never: shrinking or flat" : pace + " months"}</dd>
+    </dl>
+    <h2 style="margin-top:16px">New volunteers needed a month</h2>
+    <p class="hint">Assumes ${fmtPct(g.retention_assumed, 0)} of new volunteers are still serving after 90 days.</p>
+    <table><thead><tr><th>Reach the target in</th><th class="num">New a month</th></tr></thead><tbody>
+      ${Object.entries(g.new_per_month_needed).map(([m, n]) => `<tr><td>${m} months</td><td class="num"><b>${n}</b></td></tr>`).join("")}
+    </tbody></table>
+    <p class="hint" style="margin-top:10px">Raising 90-day retention cuts these numbers: see the Onboarding plan tab.</p>`;
+}
+
+// Charts ---------------------------------------------------------------------
+// Label every k-th month, counted back from the latest so it is always labelled.
+const showLabel = (i, n) => (n - 1 - i) % Math.ceil(n / 6) === 0;
+const W = 640, PAD = { l: 40, r: 16, t: 12, b: 26 };
+
+function tooltipFor(el) {
+  let t = el.querySelector(".tooltip");
+  if (!t) { t = document.createElement("div"); t.className = "tooltip"; el.appendChild(t); }
+  return t;
+}
+function placeTip(tip, el, px, py) {
+  const box = el.getBoundingClientRect();
+  tip.style.display = "block";
+  const x = px / W * box.width, w = tip.offsetWidth;
+  tip.style.left = Math.max(0, Math.min(box.width - w, x + 12)) + "px";
+  tip.style.top = Math.max(0, py / (el.querySelector("svg").viewBox.baseVal.height) * box.height - tip.offsetHeight - 10) + "px";
+}
+
+function renderRate(d) {
+  const pts = d.trend.filter(p => p.engagement_rate != null);
+  const el = $("#chart-rate"), H = 240;
+  if (!pts.length) { el.innerHTML = '<p class="hint">Needs an active-attender count.</p>'; return; }
+  const maxY = Math.max(0.5, Math.ceil(Math.max(...pts.map(p => p.engagement_rate), d.target) * 10 + 0.5) / 10);
+  const minY = Math.max(0, Math.floor(Math.min(...pts.map(p => p.engagement_rate)) * 10 - 0.5) / 10);
+  const x = i => PAD.l + (pts.length === 1 ? (W - PAD.l - PAD.r) / 2 : i * (W - PAD.l - PAD.r) / (pts.length - 1));
+  const y = v => PAD.t + (1 - (v - minY) / (maxY - minY)) * (H - PAD.t - PAD.b);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Engagement rate by month, line chart">`;
+  for (let v = minY; v <= maxY + 1e-9; v += 0.05) {
+    s += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>`;
+    s += `<text x="${PAD.l - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`;
+  }
+  s += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${y(d.target)}" y2="${y(d.target)}" stroke="var(--target)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  s += `<text x="${W - PAD.r}" y="${y(d.target) - 6}" text-anchor="end" style="fill:var(--text-primary)">Target ${Math.round(d.target * 100)}%</text>`;
+  pts.forEach((p, i) => { if (showLabel(i, pts.length)) s += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${monthName(p.month)}</text>`; });
+  s += `<path d="${pts.map((p, i) => (i ? "L" : "M") + x(i) + " " + y(p.engagement_rate)).join("")}" fill="none" stroke="var(--series-new)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const last = pts[pts.length - 1];
+  s += `<circle cx="${x(pts.length - 1)}" cy="${y(last.engagement_rate)}" r="4" fill="var(--series-new)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  s += `<text x="${x(pts.length - 1) - 8}" y="${y(last.engagement_rate) + 18}" text-anchor="end" style="fill:var(--text-primary);font-weight:600">${fmtPct(last.engagement_rate)}</text>`;
+  s += `<line id="xh" y1="${PAD.t}" y2="${H - PAD.b}" stroke="var(--text-secondary)" stroke-width="1" visibility="hidden"/>`;
+  s += `<circle id="xd" r="4" fill="var(--series-new)" stroke="var(--surface-1)" stroke-width="2" visibility="hidden"/>`;
+  s += `<rect x="${PAD.l}" y="0" width="${W - PAD.l - PAD.r}" height="${H}" fill="transparent" id="hit"/>`;
+  el.innerHTML = s + "</svg>";
+  const svg = el.querySelector("svg"), tip = tooltipFor(el), xh = svg.querySelector("#xh"), xd = svg.querySelector("#xd");
+  svg.querySelector("#hit").addEventListener("mousemove", (e) => {
+    const box = svg.getBoundingClientRect(), px = (e.clientX - box.left) / box.width * W;
+    const i = Math.max(0, Math.min(pts.length - 1, Math.round((px - PAD.l) / ((W - PAD.l - PAD.r) / Math.max(1, pts.length - 1)))));
+    const p = pts[i];
+    xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("visibility", "visible");
+    xd.setAttribute("cx", x(i)); xd.setAttribute("cy", y(p.engagement_rate)); xd.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>${monthName(p.month)}</b>${fmtPct(p.engagement_rate)} engagement<br>${p.active} active volunteers`;
+    placeTip(tip, el, x(i), y(p.engagement_rate));
+  });
+  svg.querySelector("#hit").addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); xd.setAttribute("visibility", "hidden"); });
+  $("#table-rate").innerHTML = `<table><thead><tr><th>Month</th><th class="num">Active</th><th class="num">Engagement</th></tr></thead><tbody>${d.trend.map(p => `<tr><td>${monthName(p.month)}</td><td class="num">${p.active}</td><td class="num">${fmtPct(p.engagement_rate)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function renderFlow(d) {
+  const pts = d.trend, el = $("#chart-flow"), H = 250;
+  const max = Math.max(5, ...pts.map(p => Math.max(p.new, p.departing)));
+  const step = max > 40 ? 20 : max > 20 ? 10 : 5, top = Math.ceil(max / step) * step;
+  const mid = PAD.t + (H - PAD.t - PAD.b) / 2, half = (H - PAD.t - PAD.b) / 2;
+  const band = (W - PAD.l - PAD.r) / pts.length, bw = Math.min(26, band * 0.55);
+  const cx = i => PAD.l + band * i + band / 2;
+  const h = v => v / top * half;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="New and departing volunteers by month, bar chart">`;
+  for (let v = -top; v <= top; v += step) {
+    const yy = mid - h(v);
+    s += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${yy}" y2="${yy}" stroke="${v === 0 ? "var(--text-secondary)" : "var(--grid)"}"/>`;
+    s += `<text x="${PAD.l - 6}" y="${yy + 4}" text-anchor="end">${v === 0 ? 0 : (v > 0 ? "+" : "−") + Math.abs(v)}</text>`;
+  }
+  const r = 4;
+  pts.forEach((p, i) => {
+    const x0 = cx(i) - bw / 2;
+    if (p.new) { const hh = Math.max(h(p.new), 1); const rr = Math.min(r, hh);
+      s += `<path d="M${x0} ${mid - 1}V${mid - hh + rr}Q${x0} ${mid - hh} ${x0 + rr} ${mid - hh}H${x0 + bw - rr}Q${x0 + bw} ${mid - hh} ${x0 + bw} ${mid - hh + rr}V${mid - 1}Z" fill="var(--series-new)"/>`; }
+    if (p.departing) { const hh = Math.max(h(p.departing), 1); const rr = Math.min(r, hh);
+      s += `<path d="M${x0} ${mid + 1}V${mid + hh - rr}Q${x0} ${mid + hh} ${x0 + rr} ${mid + hh}H${x0 + bw - rr}Q${x0 + bw} ${mid + hh} ${x0 + bw} ${mid + hh - rr}V${mid + 1}Z" fill="var(--series-departing)"/>`; }
+    if (showLabel(i, pts.length)) s += `<text x="${cx(i)}" y="${H - 6}" text-anchor="middle">${monthName(p.month)}</text>`;
+    s += `<rect class="hitbar" data-i="${i}" x="${PAD.l + band * i}" y="${PAD.t}" width="${band}" height="${H - PAD.t - PAD.b}" fill="transparent"/>`;
+  });
+  el.innerHTML = s + "</svg>";
+  const tip = tooltipFor(el);
+  el.querySelectorAll(".hitbar").forEach(rect => {
+    rect.addEventListener("mousemove", () => {
+      const i = +rect.dataset.i, p = pts[i];
+      tip.innerHTML = `<b>${monthName(p.month)}${p.history_complete ? "" : " (partial history)"}</b><i style="background:var(--series-new)"></i>${p.new} new<br><i style="background:var(--series-departing)"></i>${p.departing} departing<br>Net ${p.new - p.departing >= 0 ? "+" : "−"}${Math.abs(p.new - p.departing)}`;
+      placeTip(tip, el, cx(i), mid - h(p.new));
+    });
+    rect.addEventListener("mouseleave", () => tip.style.display = "none");
+  });
+  $("#table-flow").innerHTML = `<table><thead><tr><th>Month</th><th class="num">New</th><th class="num">Departing</th><th class="num">Net</th></tr></thead><tbody>${pts.map(p => `<tr><td>${monthName(p.month)}</td><td class="num">${p.new}</td><td class="num">${p.departing}</td><td class="num">${p.new - p.departing}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function renderTeams(d) {
+  const max = Math.max(1, ...d.teams.map(t => t.active));
+  $("#teams").innerHTML = `<table><thead><tr><th>Team</th><th class="num">Active</th><th class="num">New</th><th class="num">Left team</th><th class="num">Stopped serving</th></tr></thead><tbody>${
+    d.teams.map(t => `<tr><td>${esc(t.name)}<div class="hint" style="margin:0">${esc(t.department)}</div></td>
+      <td class="num"><div class="bar-cell"><span>${t.active}</span><span class="b" style="width:${Math.round(t.active / max * 60)}px"></span></div></td>
+      <td class="num">${t.new || ""}</td><td class="num">${t.left_team || ""}</td><td class="num">${t.left_serving || ""}</td></tr>`).join("")
+  }</tbody></table>`;
+}
+
+function renderPeople() {
+  const d = state.data; if (!d) return;
+  const rows = (d.people[state.pstatus] || []);
+  const q = $("#psearch").value.trim().toLowerCase();
+  const shown = q ? rows.filter(p => (p.name + " " + p.email + " " + p.teams.join(" ")).toLowerCase().includes(q)) : rows;
+  const hints = {
+    new: `First served in the ${periodLabel(d)}. Make sure each has a buddy, a thank-you after the first serve, and a day-30 check-in.`,
+    departing: `Served during the ${periodLabel(d)} but are on no team now. Call each one within 7 days: thank them, ask what would have helped, and offer another team or a planned rest.`,
+    existing: "Serving now, and first served before this period.",
+  };
+  $("#phint").textContent = hints[state.pstatus];
+  $("#pcount").textContent = `${shown.length} of ${rows.length}`;
+  const last = state.pstatus === "departing" ? "<th>Last seen serving</th>" : "";
+  $("#ptable").innerHTML = shown.length ? `<table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>${state.pstatus === "departing" ? "Was on" : "Teams"}</th><th>First served</th>${last}</tr></thead><tbody>${
+    shown.map(p => `<tr><td>${esc(p.name)}</td><td>${p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ""}</td><td>${esc(p.phone)}</td>
+      <td>${p.teams.map(t => `<span class="pill">${esc(t)}</span>`).join("")}</td><td>${esc(p.first_served)}</td>${state.pstatus === "departing" ? `<td>${esc(p.last_seen)}</td>` : ""}</tr>`).join("")
+  }</tbody></table>` : '<p class="hint">No one in this list for this period.</p>';
+}
+
+load();
+</script>
+</body>
+</html>

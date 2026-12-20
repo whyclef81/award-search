@@ -1,0 +1,38 @@
+# Copy to config.yaml and fill in. config.yaml is git-ignored: never commit it.
+
+# Shown in the dashboard header.
+church_name: "Your Church"
+
+ccb:
+  # Your CCB site is https://<subdomain>.ccbchurch.com
+  subdomain: yourchurch
+  # An API user, created in CCB under Settings > API. Grant it these services:
+  # group_profiles, group_participants (and individual_profiles if used below).
+  # Leave these blank and set CCB_API_USERNAME / CCB_API_PASSWORD in the environment instead.
+  username: ""
+  password: ""
+
+# Which CCB groups count as serving teams. Any match counts; list one or more.
+serving_teams:
+  group_types: ["Serving Team"]      # CCB group type names
+  departments: []                    # e.g. ["Volunteers", "Guest Services"]
+  group_ids: []                      # explicit CCB group ids
+  exclude_group_ids: []              # e.g. a staff group that uses the same type
+
+# Participant statuses that should NOT count as serving (leaders count by default).
+ignore_participant_statuses: []      # e.g. ["Invited", "Requesting to join"]
+
+# The denominator for the engagement rate: how many people are actively part of
+# the church. Average adult+student weekly attendance is the usual choice.
+active_attenders:
+  source: manual                     # manual | ccb_individuals
+  value: 850
+  # With source: ccb_individuals, active CCB profiles are counted, optionally
+  # only these membership types:
+  membership_types: []               # e.g. ["Member", "Regular Attender"]
+
+# Health target for the engagement rate.
+target: 0.40
+
+# Where snapshot history is kept.
+database: data/volunteers.db
