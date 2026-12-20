@@ -110,7 +110,12 @@ The database and the people lists contain volunteers' names, emails and phone nu
 
 ## Notes and limits
 
-- This uses CCB's XML API (`api.php`). It was built
+- **Which CCB API:** this uses the CCB API v1 (`https://<subdomain>.ccbchurch.com/api.php`, XML, an
+  API user's username and password), which a church admin can set up alone. Pushpay's newer ChMS API v2
+  (`api.ccbchurch.com`, OAuth 2.0) is aimed at vendors: Pushpay's docs say you must become a partner and
+  register an OAuth app, then a Master Administrator authorizes it. Supporting v2 would mean a new client
+  for `ccb.py`; the snapshots, metrics and dashboard would not change.
+- It was built
   against that API's documented services and tested with recorded sample responses, **not
   against a live CCB account**. Run `--dry-run` first and check that the team and people
   counts match what you see in CCB.

@@ -133,7 +133,11 @@ def parse_participants(root: ET.Element) -> list[Participant]:
                 email=_text(p, "email"),
                 phone=phone,
                 status=_text(p, "status"),
-                date_added=_parse_date(_text(p, "date_added") or _text(p, "created")),
+                # CCB's docs name the join date "date_joined"; older responses
+                # and other services use "date_added" or "created".
+                date_added=_parse_date(
+                    _text(p, "date_joined") or _text(p, "date_added") or _text(p, "created")
+                ),
             )
         )
     return people
@@ -235,7 +239,10 @@ class CCBClient:
         return teams
 
     def participants(self, group_id: str) -> list[Participant]:
-        return parse_participants(self.call("group_participants", id=group_id))
+        people: list[Participant] = []
+        for root in self._paged("group_participants", "participant", id=group_id):
+            people.extend(parse_participants(root))
+        return people
 
     def active_individuals(self, membership_types: Iterable[str] = ()) -> int:
         wanted = set(membership_types)

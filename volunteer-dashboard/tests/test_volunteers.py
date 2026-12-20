@@ -24,7 +24,7 @@ PARTICIPANTS_XML = b"""<?xml version="1.0"?>
 <ccb_api><request/><response><service>group_participants</service>
 <groups><group id="10"><participants count="3">
  <participant id="1"><name>Ann Lee</name><email>ann@example.org</email><status id="1">Leader</status><date_added>2024-03-01 10:00:00</date_added></participant>
- <participant id="2"><name>Bo Ray</name><email>bo@example.org</email><status id="2">Member</status><date_added>2026-11-30</date_added></participant>
+ <participant id="2"><name>Bo Ray</name><email>bo@example.org</email><status id="2">Member</status><date_joined>2026-11-30</date_joined></participant>
  <participant id="3"><name>Cy Fox</name><status id="4">Invited</status></participant>
 </participants></group></groups></response></ccb_api>"""
 
@@ -62,7 +62,17 @@ def test_snapshot_parses_participants_and_ignores_statuses():
     assert [p.individual_id for p in roster] == ["1", "2"]
     assert roster[0].date_added == date(2024, 3, 1)
     assert snap.active_attenders == 100
-    assert ("group_participants", {"id": "10"}) in calls
+    assert roster[1].date_added == date(2026, 11, 30)  # read from date_joined
+    assert ("group_participants", {"page": "1", "per_page": "100", "id": "10"}) in calls
+
+
+def test_participants_are_paged():
+    page = b"<ccb_api><response><groups><group id='10'><participants>%s</participants></group></groups></response></ccb_api>"
+    first = page % b"".join(b"<participant id='%d'><name>P%d</name></participant>" % (i, i) for i in range(100))
+    second = page % b"<participant id='100'><name>P100</name></participant>"
+    pages = {"1": first, "2": second}
+    client = CCBClient("demo", "u", "p", fetcher=lambda srv, params: pages[params["page"]])
+    assert len(client.participants("10")) == 101
 
 
 def test_ccb_errors_raise():
