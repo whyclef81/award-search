@@ -1,0 +1,59 @@
+# Copy to config.yaml and fill in. config.yaml is git-ignored: never commit it.
+
+# Shown in the dashboard header.
+church_name: "Your Church"
+
+ccb:
+  # Which CCB API to use:
+  #   1 = API v1 (XML). A church admin creates an API user under Settings > API.
+  #   2 = ChMS API v2 (OAuth 2.0). Needs an OAuth app from Pushpay, approved once
+  #       by a CCB Master Administrator with `python -m volunteers.ccb_auth`.
+  api_version: 1
+
+  # Your CCB site is https://<subdomain>.ccbchurch.com
+  subdomain: yourchurch
+
+  # --- API v1 only ---
+  # Grant the API user these services: group_profiles, group_participants
+  # (and individual_profiles if the denominator below is counted from CCB).
+  # Leave blank and set CCB_API_USERNAME / CCB_API_PASSWORD in the environment instead.
+  username: ""
+  password: ""
+
+  # --- API v2 only ---
+  # The OAuth client Pushpay issued. Leave blank and set CCB_CLIENT_ID /
+  # CCB_CLIENT_SECRET in the environment instead. Scopes used: read:groups
+  # (and read:individuals if the denominator is counted from CCB).
+  client_id: ""
+  client_secret: ""
+  # Must match the redirect URI registered with Pushpay exactly.
+  redirect_uri: http://localhost:8765/oauth/callback
+  # Where the access and refresh tokens are kept (private, git-ignored).
+  token_file: data/ccb_token.json
+
+# Which CCB groups count as serving teams. Any match counts; list one or more.
+serving_teams:
+  group_types: ["Serving Team"]      # CCB group type names
+  departments: []                    # e.g. ["Volunteers", "Guest Services"]
+  group_ids: []                      # explicit CCB group ids
+  exclude_group_ids: []              # e.g. a staff group that uses the same type
+
+# Participant statuses that should NOT count as serving (leaders count by default).
+# With API v2, invited, requesting, coach-only and director-only rows are already left out.
+ignore_participant_statuses: []      # e.g. ["Invited", "Requesting to join"]
+
+# The denominator for the engagement rate: how many people are actively part of
+# the church. Average adult+student weekly attendance is the usual choice.
+active_attenders:
+  source: manual                     # manual | ccb_individuals
+  value: 850
+  # With source: ccb_individuals, active CCB profiles are counted, optionally
+  # only these membership types:
+  membership_types: []               # API v1: names, e.g. ["Member", "Regular Attender"]
+  membership_type_ids: []            # API v2: membership type ids, e.g. [1, 3]
+
+# Health target for the engagement rate.
+target: 0.40
+
+# Where snapshot history is kept.
+database: data/volunteers.db

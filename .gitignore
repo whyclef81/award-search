@@ -9,3 +9,7 @@ venv/
 
 # Local browser-provider profile
 .award-search/
+
+# Volunteer dashboard: CCB credentials and synced data (contains personal info)
+volunteer-dashboard/config.yaml
+volunteer-dashboard/data/
