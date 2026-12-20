@@ -10,6 +10,9 @@ Services used here (the API user must be granted each of them):
 * ``group_participants``  current members of one group, with date added
 * ``individual_profiles`` (optional) count active people for the denominator
 
+This is CCB API v1. For Pushpay's OAuth-based ChMS API v2 see ``ccb_v2.py``;
+both produce the same ``Snapshot``.
+
 CCB models volunteer teams as *groups*. Which groups count as serving teams is
 set in config: by explicit group ids, by group type (e.g. "Serving Team"), or
 by department (e.g. "Volunteers").
@@ -251,6 +254,10 @@ class CCBClient:
             for root in self._paged("individual_profiles", "individual", per_page=500)
         )
 
+    def count_attenders(self, denom_cfg: dict) -> int:
+        """Active people for the engagement-rate denominator (v1: by membership type name)."""
+        return self.active_individuals(denom_cfg.get("membership_types", []) or [])
+
 
 # --- selection & sync --------------------------------------------------------
 
@@ -273,7 +280,8 @@ def select_serving_teams(teams: Iterable[Team], selection: dict) -> list[Team]:
     return picked
 
 
-def take_snapshot(client: CCBClient, config: dict, today: date | None = None) -> Snapshot:
+def take_snapshot(client, config: dict, today: date | None = None) -> Snapshot:
+    """Pull serving teams and rosters. ``client`` is a CCBClient (API v1) or CCBv2Client."""
     teams = select_serving_teams(client.groups(), config.get("serving_teams", {}))
     # Statuses to leave out, e.g. "Invited" or "Requesting to join"; leaders count by default.
     skip_statuses = {s.lower() for s in config.get("ignore_participant_statuses", []) or []}
@@ -286,7 +294,7 @@ def take_snapshot(client: CCBClient, config: dict, today: date | None = None) ->
     denom_cfg = config.get("active_attenders", {}) or {}
     attenders = None
     if denom_cfg.get("source") == "ccb_individuals":
-        attenders = client.active_individuals(denom_cfg.get("membership_types", []))
+        attenders = client.count_attenders(denom_cfg)
     elif denom_cfg.get("value"):
         attenders = int(denom_cfg["value"])
     return Snapshot(taken_on=today or date.today(), teams=teams, rosters=rosters, active_attenders=attenders)

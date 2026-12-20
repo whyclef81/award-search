@@ -35,13 +35,47 @@ The sync only **reads** from CCB. It never changes anything there.
 
 ## Setup
 
-### 1. Create a CCB API user
+### 1. Choose a CCB API and get access
 
-A CCB admin goes to **Settings → API**, creates an API user, and gives it these services:
+The dashboard works with either of CCB's APIs. Set `ccb.api_version` in `config.yaml`.
 
-- `group_profiles`
-- `group_participants`
-- `individual_profiles` (only if the denominator is counted from CCB; see below)
+| | API v1 (`api_version: 1`) | ChMS API v2 (`api_version: 2`) |
+|---|---|---|
+| What it is | XML at `https://<subdomain>.ccbchurch.com/api.php` | JSON REST at `https://api.ccbchurch.com`, OAuth 2.0 |
+| Getting access | A church admin creates an API user | Request an OAuth app from Pushpay, then a CCB Master Administrator approves it once |
+| Status | Pushpay keeps it for backward compatibility | Pushpay's recommended API for new integrations |
+| Limits | 10,000 calls a day per API user | No daily cap; about 1 call a second per endpoint |
+
+**API v1.** A CCB admin goes to **Settings → API**, creates an API user, and gives it these
+services: `group_profiles`, `group_participants`, and `individual_profiles` (only if the
+denominator is counted from CCB; see below).
+
+**API v2.**
+1. Request OAuth credentials from Pushpay with their
+   [API access request form](https://vendor.ccbchurch.com/goto/forms/15/responses/new). Ask for
+   the scopes `read:groups` and, if the denominator is counted from CCB, `read:individuals`.
+   Register the redirect URI `http://localhost:8765/oauth/callback` (or your own; it must match
+   `ccb.redirect_uri` exactly).
+2. Set `CCB_CLIENT_ID` and `CCB_CLIENT_SECRET` in the environment (or `ccb.client_id` /
+   `ccb.client_secret`).
+3. On the computer that will run the sync, a CCB Master Administrator (or someone who can edit
+   system-wide settings) runs:
+
+   ```bash
+   python -m volunteers.ccb_auth
+   ```
+
+   It opens CCB in the browser. They sign in and approve the dashboard, CCB sends the browser
+   back to this computer, and the tokens are saved to `data/ccb_token.json` (readable only by
+   you, git-ignored). This is a one-time step.
+
+From then on the sync renews access by itself. Access tokens last 2 hours, and each refresh
+token works once: the sync saves the new pair straight away. If the church removes its
+approval, the sync stops with a message to run `ccb_auth` again. Don't run two syncs at the
+same time with the same token file, because they would both try to use the same refresh token.
+
+With API v2, people who are only invited to a team, asking to join it, or listed as the
+team's coach or director are not counted as volunteers.
 
 ### 2. Configure
 
@@ -53,14 +87,17 @@ cp config.example.yaml config.yaml
 
 Edit `config.yaml`:
 
+- `ccb.api_version`: `1` or `2`, as above.
 - `ccb.subdomain`: the part before `.ccbchurch.com`.
-- Credentials: set `CCB_API_USERNAME` and `CCB_API_PASSWORD` in the environment (better), or
-  fill them in. `config.yaml` is git-ignored.
+- Credentials: for v1 set `CCB_API_USERNAME` and `CCB_API_PASSWORD`, for v2 `CCB_CLIENT_ID`
+  and `CCB_CLIENT_SECRET`, in the environment (better), or fill them in. `config.yaml` is
+  git-ignored.
 - `serving_teams`: which groups are serving teams, chosen by `group_types`, `departments`
   and/or `group_ids`, with `exclude_group_ids` to leave some out.
 - `active_attenders`: the denominator. The usual choice is `source: manual` with your average
   weekly adult and student attendance. The alternative is `source: ccb_individuals` to count
-  active CCB profiles, optionally only some `membership_types`.
+  active CCB profiles, optionally only some membership types (`membership_types` by name for
+  v1, `membership_type_ids` for v2).
 
 Check what the sync would pick up:
 
@@ -110,20 +147,15 @@ The database and the people lists contain volunteers' names, emails and phone nu
 
 ## Notes and limits
 
-- **Which CCB API:** this uses the CCB API v1 (`https://<subdomain>.ccbchurch.com/api.php`, XML, an
-  API user's username and password), which a church admin can set up alone. Pushpay's newer ChMS API v2
-  (`api.ccbchurch.com`, OAuth 2.0) is aimed at vendors: Pushpay's docs say you must become a partner and
-  register an OAuth app, then a Master Administrator authorizes it. Supporting v2 would mean a new client
-  for `ccb.py`; the snapshots, metrics and dashboard would not change.
-- It was built
-  against that API's documented services and tested with recorded sample responses, **not
-  against a live CCB account**. Run `--dry-run` first and check that the team and people
-  counts match what you see in CCB.
+- Both CCB clients were built from Pushpay's documentation (for v2, its OpenAPI definitions)
+  and tested against sample responses written to match it, **not against a live CCB account**.
+  Run `--dry-run` first and check that the team and people counts match what you see in CCB.
 - Serving is modeled as membership of a serving *group*. If your church schedules
   volunteers only through CCB's scheduling module, without putting them in team groups,
   add them to team groups (recommended in Phase 0 of the plan), or extend `ccb.py`.
 - CCB rate limits are respected (`Retry-After` on 429, and a pause when
-  `X-RateLimit-Remaining` runs low). A sync makes about one call per serving team, plus one per page of groups.
+  `X-RateLimit-Remaining` runs low). A sync makes about one call per serving team, plus one per
+  page of groups.
 
 ## Tests
 
@@ -135,7 +167,9 @@ python -m pytest volunteer-dashboard/tests
 
 | Path | What it is |
 |---|---|
-| `volunteers/ccb.py` | CCB API client, XML parsing, serving-team selection, snapshot |
+| `volunteers/ccb.py` | CCB API v1 client, XML parsing, serving-team selection, snapshot |
+| `volunteers/ccb_v2.py` | ChMS API v2 client: OAuth tokens and refresh, groups, members |
+| `volunteers/ccb_auth.py` | One-time approval of the app by a CCB admin (API v2) |
 | `volunteers/store.py` | SQLite snapshot history |
 | `volunteers/metrics.py` | New / existing / departing, engagement, retention, churn, goal pace |
 | `volunteers/sync.py` | The sync command (`--dry-run`, `--demo`) |

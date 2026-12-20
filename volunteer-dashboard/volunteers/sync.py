@@ -14,9 +14,17 @@ import sys
 from datetime import date
 
 from .ccb import CCBClient, CCBError, take_snapshot
+from .ccb_v2 import CCBv2Client, TokenStore
 from .config import ConfigError, load_config
 from .demo import build_demo
 from .store import Store
+
+
+def make_client(ccb: dict):
+    """CCB API v1 (API user) or v2 (OAuth), per ccb.api_version in config.yaml."""
+    if int(ccb.get("api_version", 1)) == 2:
+        return CCBv2Client(ccb["client_id"], ccb["client_secret"], TokenStore(ccb["token_file"]))
+    return CCBClient(ccb["subdomain"], ccb["username"], ccb["password"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cfg = load_config(args.config)
         ccb = cfg["ccb"]
-        client = CCBClient(ccb["subdomain"], ccb["username"], ccb["password"])
+        client = make_client(ccb)
         snap = take_snapshot(client, cfg)
     except (ConfigError, CCBError) as exc:
         print(f"error: {exc}", file=sys.stderr)
